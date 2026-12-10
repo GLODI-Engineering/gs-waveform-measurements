@@ -26,7 +26,7 @@ Never bypass a failing gate. Fix the cause.
   integration, straddling-sample linear interpolation, exact per-segment analytic Fourier
   integration) every measurement in this crate follows.
 - Describe a technique adapted from a named external tool generically (e.g. "a block-diagram
-  simulation tool") rather than naming it — see `scripts/style-guard.sh` if present.
+  simulation tool") rather than naming it.
 
 ## Layout
 
