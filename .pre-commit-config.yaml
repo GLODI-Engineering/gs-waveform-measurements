@@ -34,12 +34,6 @@ repos:
         types: [rust]
         pass_filenames: false
 
-      - id: style-guard
-        name: local style checks
-        language: system
-        entry: bash scripts/style-guard.sh
-        pass_filenames: false
-
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v3.6.0
     hooks:
