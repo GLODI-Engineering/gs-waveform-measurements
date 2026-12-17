@@ -202,7 +202,7 @@ convention (the same one `general-mna`'s README documents); a build from crates.
 published version:
 
 ```toml
-gs-waveform-measurements = { path = "../gs-waveform-measurements", version = "0.1.0" }
+gs-waveform-measurements = { path = "../gs-waveform-measurements", version = "0.1.1" }
 ```
 
 ### History
