@@ -31,10 +31,15 @@ pub fn err1(
     Ok((sum_sq / n).sqrt())
 }
 
-/// `ERR2`: the mean of the per-sample relative difference between `measured` and `comparison`
-/// (same terms as [`err1`], but averaged directly instead of RMS'd).
+/// `ERR2`: the mean of the per-sample relative difference's magnitude between `measured` and
+/// `comparison` (the same terms as [`err1`], their absolute values averaged instead of RMS'd).
 ///
-/// $$\mathrm{ERR2} = \frac{1}{N}\sum_{i=1}^N \frac{M_i - C_i}{\max(\mathrm{minval}, |M_i|)}$$
+/// $$\mathrm{ERR2} = \frac{1}{N}\sum_{i=1}^N \left|\frac{M_i - C_i}{\max(\mathrm{minval},
+/// |M_i|)}\right|$$
+///
+/// Never negative. Averaging the signed terms instead (as this function did up to 0.1.0, #9)
+/// lets a lead and a lag cancel, and can report a negative relative error when one term with a
+/// near-zero $M_i$ dominates.
 pub fn err2(
     measured: &[Sample],
     comparison: &[Sample],
@@ -44,7 +49,7 @@ pub fn err2(
 ) -> Result<f64> {
     let terms = err_terms(measured, comparison, minval, ymin, ymax)?;
     let n = terms.len() as f64;
-    Ok(terms.iter().sum::<f64>() / n)
+    Ok(terms.iter().map(|t| t.abs()).sum::<f64>() / n)
 }
 
 fn err_terms(
@@ -135,6 +140,38 @@ mod tests {
         let c = [Sample::new(0.0, 1.0), Sample::new(1.0, 2.0)];
         assert!((err2(&m, &c, 1e-12, 1e-15, 1e15).unwrap() - 0.5).abs() < 1e-12);
         assert!((err1(&m, &c, 1e-12, 1e-15, 1e15).unwrap() - 0.5).abs() < 1e-12);
+    }
+
+    /// Terms of both signs (#9). measured = [2, -4, 5], comparison = [1, -2, 10]: the terms
+    /// $(M_i - C_i)/|M_i|$ are $(2-1)/2 = 0.5$, $(-4+2)/4 = -0.5$ and $(5-10)/5 = -1$. By hand:
+    /// ERR2 $= (0.5 + 0.5 + 1)/3 = 2/3$, where a signed mean would give $-1/3$; ERR1 $=
+    /// \sqrt{(0.25 + 0.25 + 1)/3} = \sqrt{0.5}$.
+    #[test]
+    fn err2_averages_magnitudes_over_mixed_sign_terms() {
+        let m = [
+            Sample::new(0.0, 2.0),
+            Sample::new(1.0, -4.0),
+            Sample::new(2.0, 5.0),
+        ];
+        let c = [
+            Sample::new(0.0, 1.0),
+            Sample::new(1.0, -2.0),
+            Sample::new(2.0, 10.0),
+        ];
+        let e2 = err2(&m, &c, 1e-12, 1e-15, 1e15).unwrap();
+        assert!((e2 - 2.0 / 3.0).abs() < 1e-12, "{e2}");
+        let e1 = err1(&m, &c, 1e-12, 1e-15, 1e15).unwrap();
+        assert!((e1 - 0.5_f64.sqrt()).abs() < 1e-12, "{e1}");
+    }
+
+    /// A lead and a lag of the same size: terms $+0.5$ and $-0.5$. ERR2 is $0.5$, not the $0$ a
+    /// signed mean reports.
+    #[test]
+    fn a_lead_and_a_lag_do_not_cancel() {
+        let m = [Sample::new(0.0, 1.0), Sample::new(1.0, -1.0)];
+        let c = [Sample::new(0.0, 0.5), Sample::new(1.0, -0.5)];
+        let e2 = err2(&m, &c, 1e-12, 1e-15, 1e15).unwrap();
+        assert!((e2 - 0.5).abs() < 1e-12, "{e2}");
     }
 
     /// measured = reference + constant offset of 3 everywhere: L1 = 3, L2 = 3, InfNorm = 3, by
